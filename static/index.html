@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Вход в сервис поездок</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2 id="form-title">Вход</h2>
+        <form id="auth-form">
+            <input type="text" id="username" placeholder="Логин" required>
+            <input type="password" id="password" placeholder="Пароль" required>
+            <select id="role" style="display: none;">
+                <option value="passenger">Пассажир</option>
+                <option value="driver">Водитель</option>
+            </select>
+            <button type="submit" id="submit-btn">Войти</button>
+        </form>
+        <p id="toggle-form">Нет аккаунта? <a href="#" id="toggle-link">Зарегистрироваться</a></p>
+    </div>
+    <script>
+        let isLogin = true;
+        let ws = null;
+
+        function toggleForm() {
+            isLogin = !isLogin;
+            document.getElementById('form-title').textContent = isLogin ? 'Вход' : 'Регистрация';
+            document.getElementById('submit-btn').textContent = isLogin ? 'Войти' : 'Зарегистрироваться';
+            document.getElementById('role').style.display = isLogin ? 'none' : 'block';
+            document.getElementById('toggle-form').innerHTML = isLogin 
+                ? 'Нет аккаунта? <a href="#" id="toggle-link">Зарегистрироваться</a>'
+                : 'Есть аккаунт? <a href="#" id="toggle-link">Войти</a>';
+            document.getElementById('toggle-link').addEventListener('click', function(e) {
+                e.preventDefault();
+                toggleForm();
+            });
+        }
+
+        document.getElementById('toggle-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            toggleForm();
+        });
+
+        document.getElementById('auth-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+
+            ws = new WebSocket('ws://127.0.0.1:8000/ws');
+            
+            ws.onopen = function() {
+                if (isLogin) {
+                    ws.send(JSON.stringify({type: 'login', username: username, password: password}));
+                } else {
+                    ws.send(JSON.stringify({type: 'register', username: username, password: password, role: role}));
+                }
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'login_success') {
+                    localStorage.setItem('role', data.role);
+                    localStorage.setItem('username', data.username);
+                    localStorage.setItem('password', password);
+                    window.location.href = data.role === 'passenger' ? '/static/passenger.html' : '/static/driver.html';
+                } else if (data.type === 'register_success') {
+                    alert('Регистрация успешна! Теперь войдите.');
+                    isLogin = true;
+                    document.getElementById('form-title').textContent = 'Вход';
+                    document.getElementById('submit-btn').textContent = 'Войти';
+                    document.getElementById('role').style.display = 'none';
+                    document.getElementById('toggle-form').innerHTML = 'Нет аккаунта? <a href="#" id="toggle-link">Зарегистрироваться</a>';
+                    document.getElementById('toggle-link').addEventListener('click', function(e) {
+                        e.preventDefault();
+                        toggleForm();
+                    });
+                    ws.close();
+                } else if (data.type === 'error') {
+                    alert(data.message);
+                    ws.close();
+                }
+            };
+
+            ws.onerror = function() {
+                alert('Ошибка соединения с сервером');
+            };
+        });
+    </script>
+</body>
+</html>

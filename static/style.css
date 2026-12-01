@@ -1,0 +1,14 @@
+body { font-family: Arial, sans-serif; background: #f4f4f9; margin: 0; padding: 20px; }
+.container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+input, select, button { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+button { background: #007bff; color: white; border: none; cursor: pointer; }
+button:hover { background: #0056b3; }
+.danger-btn { background: #dc3545; }
+.danger-btn:hover { background: #c82333; }
+.card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 4px; background: #fafafa; }
+.offer { display: flex; justify-content: space-between; align-items: center; background: #e9ecef; padding: 10px; margin: 5px 0; border-radius: 4px; }
+.offer button { width: auto; margin: 0; padding: 5px 10px; }
+.modal { display: none; position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.4); }
+.modal-content { background-color: white; margin: 15% auto; padding: 20px; border-radius: 8px; width: 80%; max-width: 400px; }
+.close { float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+.logout-btn { background: #6c757d; margin-top: 20px; }

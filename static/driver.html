@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Кабинет водителя</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Доступные заказы</h2>
+        <div id="available-orders"></div>
+
+        <h2>Мои активные отклики / Поездки</h2>
+        <div id="my-offers"></div>
+
+        <button onclick="logout()" class="logout-btn">Выйти</button>
+    </div>
+    
+    <div id="offer-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3>Откликнуться на заказ #<span id="modal-order-id"></span></h3>
+            <input type="number" id="offer-price" placeholder="Ваша цена">
+            <input type="text" id="offer-time" placeholder="Время подачи (например, 5 мин)">
+            <button onclick="submitOffer()">Отправить отклик</button>
+        </div>
+    </div>
+
+    <script>
+        const requiredRole = 'driver';
+        const storedRole = localStorage.getItem('role');
+        if (!storedRole || storedRole !== requiredRole) {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+
+        let ws = null;
+        let wsReady = false;
+        let currentOrderId = null;
+
+        function connectWebSocket() {
+            ws = new WebSocket('ws://127.0.0.1:8000/ws');
+            
+            ws.onopen = function() {
+                const username = localStorage.getItem('username');
+                const password = localStorage.getItem('password');
+                ws.send(JSON.stringify({type: 'login', username: username, password: password}));
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'login_success') {
+                    wsReady = true;
+                    loadAvailableOrders();
+                    loadMyOffers();
+                } else if (data.type === 'available_orders') {
+                    renderAvailableOrders(data.orders);
+                } else if (data.type === 'my_offers') {
+                    renderMyOffers(data.offers);
+                } else if (data.type === 'new_order' || data.type === 'order_closed') {
+                    loadAvailableOrders();
+                    loadMyOffers();
+                } else if (data.type === 'offer_accepted' || data.type === 'offer_rejected') {
+                    loadMyOffers();
+                    loadAvailableOrders();
+                } else if (data.type === 'offer_sent') {
+                    loadMyOffers();
+                    loadAvailableOrders();
+                } else if (data.type === 'error') {
+                    alert(data.message);
+                    if (data.message.includes('Неверное')) {
+                        localStorage.clear();
+                        window.location.href = '/';
+                    }
+                }
+            };
+
+            ws.onerror = function() {
+                console.error('WebSocket error');
+            };
+
+            ws.onclose = function() {
+                wsReady = false;
+            };
+        }
+
+        function loadAvailableOrders() {
+            if (wsReady && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({type: 'get_available_orders'}));
+            }
+        }
+
+        function loadMyOffers() {
+            if (wsReady && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({type: 'get_my_offers'}));
+            }
+        }
+
+        function renderAvailableOrders(orders) {
+            const container = document.getElementById('available-orders');
+            container.innerHTML = orders.map(function(o) {
+                return '<div class="card"><h3>Заказ #' + o.id + '</h3><p>' + o.pickup + ' → ' + o.dropoff + ' (Бюджет: ' + o.price + ')</p><button onclick="openOfferModal(' + o.id + ')">Откликнуться</button></div>';
+            }).join('') || '<p>Нет доступных заказов</p>';
+        }
+
+        function renderMyOffers(offers) {
+            const container = document.getElementById('my-offers');
+            container.innerHTML = offers.map(function(item) {
+                let btn = '';
+                if (item.offer.status === 'accepted' && item.order.status === 'accepted') {
+                    btn = '<button onclick="completeOrder(' + item.order.id + ')">Завершить поездку</button>';
+                }
+                return '<div class="card"><h3>Заказ #' + item.order.id + ' (Статус отклика: ' + item.offer.status + ')</h3><p>' + item.order.pickup + ' → ' + item.order.dropoff + '</p><p>Моя цена: ' + item.offer.driver_price + ', Подача: ' + item.offer.arrival_time + '</p>' + btn + '</div>';
+            }).join('') || '<p>У вас пока нет откликов</p>';
+        }
+
+        function openOfferModal(orderId) {
+            currentOrderId = orderId;
+            document.getElementById('modal-order-id').textContent = orderId;
+            document.getElementById('offer-modal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('offer-modal').style.display = 'none';
+            currentOrderId = null;
+        }
+
+        function submitOffer() {
+            const price = parseFloat(document.getElementById('offer-price').value);
+            const time = document.getElementById('offer-time').value;
+            if (!price || !time) {
+                alert('Заполните все поля');
+                return;
+            }
+
+            if (wsReady && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'make_offer',
+                    order_id: currentOrderId,
+                    driver_price: price,
+                    arrival_time: time
+                }));
+                closeModal();
+            }
+        }
+
+        function completeOrder(orderId) {
+            if (wsReady && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({type: 'complete_order', order_id: orderId}));
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            if (ws) ws.close();
+            window.location.href = '/';
+        }
+
+        connectWebSocket();
+    </script>
+</body>
+</html>
